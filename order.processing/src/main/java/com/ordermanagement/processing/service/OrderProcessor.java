@@ -1,54 +1,48 @@
 package com.ordermanagement.processing.service;
 
-import com.ordermanagement.processing.model.Product;
 import com.ordermanagement.processing.exception.InvalidOrderException;
+import com.ordermanagement.processing.internal.OrderValidator;
+import com.ordermanagement.processing.model.Order;
+import com.ordermanagement.processing.model.OrderStatus;
+import com.ordermanagement.processing.model.Product;
 
 public class OrderProcessor<T extends Product> {
 
-    private T product;
+    private final Class<T> productType;
 
-    public OrderProcessor(T product) {
-        this.product = product;
+    public OrderProcessor(Class<T> productType) {
+        this.productType = productType;
     }
 
-    public void process() throws InvalidOrderException {
-
-        if (product == null) {
-            throw new InvalidOrderException("Товар не заданий");
-        }
-
-        if (product.getName() == null || product.getName().isEmpty()) {
-            throw new InvalidOrderException("Назва товару не може бути порожньою");
-        }
-
-        if (product.getPrice() < 0 || product.getQuantity() <= 0) {
-            throw new InvalidOrderException("Некоректні дані товару");
-        }
-
-        System.out.println("Обробка замовлення: " + product.getName());
-        System.out.println("Ціна: " + product.getPrice());
-        System.out.println("Кількість: " + product.getQuantity());
-        System.out.println("-------------------------");
+    public boolean supports(Order<? extends Product> order) {
+        return order != null && productType.isInstance(order.getProduct());
     }
 
-    public T getProduct() {
-        return product;
+    public Order<T> process(Order<? extends Product> order) throws InvalidOrderException {
+        if (!supports(order)) {
+            throw new InvalidOrderException("Процесор для " + productType.getSimpleName()
+                    + " не може обробити замовлення #" + (order == null ? "?" : order.getId()));
+        }
+
+        Order<T> typedOrder = cast(order);
+
+        try {
+            OrderValidator.validate(typedOrder);
+        } catch (InvalidOrderException e) {
+            typedOrder.setStatus(OrderStatus.REJECTED);
+            throw e;
+        }
+
+        typedOrder.setStatus(OrderStatus.PROCESSED);
+        return typedOrder;
     }
 
-    public static void processOrder(Product product) {
+    @SuppressWarnings("unchecked")
+    private Order<T> cast(Order<? extends Product> order) {
+        return (Order<T>) order;
+    }
 
-        Runnable orderTask = () -> {
-            try {
-                OrderProcessor<Product> processor =
-                        new OrderProcessor<>(product);
-
-                processor.process();
-
-            } catch (InvalidOrderException e) {
-                System.out.println("Помилка: " + e.getMessage());
-            }
-        };
-
-        new Thread(orderTask).start();
+    public Class<T> getProductType() {
+        return productType;
     }
 }
