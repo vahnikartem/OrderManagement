@@ -1,5 +1,5 @@
 module order.storage {
-    requires order.processing;
+    requires transitive order.processing;
 
     exports com.ordermanagement.storage.repository;
 }
