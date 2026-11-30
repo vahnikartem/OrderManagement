@@ -3,9 +3,11 @@ package com.ordermanagement.processing.model;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.Setter;
+import lombok.ToString;
 
 @Getter
 @Setter
+@ToString(callSuper = true)
 public class Electronics extends Product {
 
     private int warrantyMonths;
